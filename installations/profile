@@ -1,0 +1,189 @@
+# =======================================================================================================================
+# Startup Commands
+# =======================================================================================================================
+
+export PATH="$HOME/.local/bin/:$PATH"
+export LC_ALL=C.UTF-8
+export LANGUAGE=C.UTF-8
+export LANG=C.UTF-8
+export TERM=xterm-256color
+
+# Everything below needs bash or zsh. When plain sh reads this file (e.g. the graphical login), stop here.
+[ -n "${BASH_VERSION:-}" ] || [ -n "${ZSH_VERSION:-}" ] || return 0
+
+# Only show fastfetch in a terminal you're typing in, not in logins or scripts
+case $- in
+    *i*) command -v fastfetch >/dev/null 2>&1 && fastfetch ;;
+esac
+
+# Shell-specific setup: autoload/compinit only exist in zsh
+if [ -n "${ZSH_VERSION:-}" ]; then
+    autoload -U +X compinit && compinit
+    autoload -U +X bashcompinit && bashcompinit
+    command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init --cmd cd zsh)"
+elif [ -n "${BASH_VERSION:-}" ]; then
+    command -v zoxide >/dev/null 2>&1 && eval "$(zoxide init --cmd cd bash)"
+fi
+
+# This will remove Kernel Threads in PS Command Output
+export LIBPROC_HIDE_KERNEL=1
+
+export NVM_DIR="$HOME/.config/nvm"
+[ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"  # This loads nvm
+[ -s "$NVM_DIR/bash_completion" ] && \. "$NVM_DIR/bash_completion"  # This loads nvm bash_completio
+
+# =======================================================================================================================
+# Aliases
+# =======================================================================================================================
+
+alias ls='eza -l --icons $@'
+alias ll='eza -al --icons $@'
+alias tree='eza -Tal --icons $@'
+
+alias cls='tput clear reset'
+
+alias bc='batcat $@'
+
+alias co="sudo chown -R $USER:$USER *"
+
+alias prof='batcat $HOME/.profile'
+alias eprof='vim $HOME/.profile'
+
+alias hosts='batcat /etc/hosts'
+alias ehosts='sudo vim /etc/hosts'
+
+alias ipp='curl http://ifconfig.me'
+# ipl: show the main interface (the one carrying the default route), not a hard-coded eth0
+ipl()
+{
+    local iface
+    iface=$(ip -4 route show default 2>/dev/null | awk '{for (i=1;i<NF;i++) if ($i=="dev") {print $(i+1); exit}}')
+    [ -z "$iface" ] && iface=$(ip -4 -o addr show scope global 2>/dev/null | awk '{print $2; exit}')
+    ip addr show "$iface"
+}
+alias ipt='ip addr show tun0'
+
+alias nsescripts='ll /usr/local/share/nmap/scripts'
+
+alias fd='fdfind'
+
+# =======================================================================================================================
+# Functions
+# =======================================================================================================================
+
+apt-clean()
+{
+	bold=$(tput bold)
+	reset=$(tput sgr0)
+
+	sudo apt-get clean
+	tput reset clear
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] UPDATING APTITUDE [+]');" | lolcat
+	sudo apt-get clean > /dev/null 2>&1;
+	sudo apt-get autoclean 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get autoclean [+]');" | lolcat
+	sudo apt-get autoclean 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get remove [+]');" | lolcat
+	sudo apt-get -y remove 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get autoremove [+]');" | lolcat
+	sudo apt-get -y autoremove 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] FINISHED [+]');" | lolcat
+	echo ''	
+}
+
+apt-update()
+{
+	bold=$(tput bold)
+	reset=$(tput sgr0)
+
+	sudo apt-get clean
+	tput reset clear
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get update [+]');" | lolcat
+	sudo apt-get update --fix-missing 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get upgrade [+]');" | lolcat
+	sudo apt-get -y upgrade 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get dist-upgrade [+]');" | lolcat
+	sudo apt-get -y dist-upgrade 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get install build-essential [+]');" | lolcat
+	sudo apt-get install -y build-essential 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] apt-get linux-headers [+]');" | lolcat
+	sudo apt-get install -y linux-headers-`uname -r` 2>&1 | xargs -I{} -d$'\n' echo "${bold}[I] {}${reset}" | lolcat
+	echo ''
+
+	python3 -c "from rich.console import Console; console = Console(); console.rule('[+] FINISHED [+]');" | lolcat
+	echo ''
+}
+
+function fp()
+{
+    ps -aux | grep -v grep | grep $1 | lolcat
+}
+
+function fpid()
+{
+    ps -aux | grep -v grep | grep $1 | awk -F' ' '{ print $2 }'
+}
+
+function plist()
+{
+    if [ "$#" -gt 0 ]; then
+        ps -eo user,pid,ppid,cmd | grep $1 | batcat
+    else
+        ps -eo user,pid,ppid,cmd | batcat
+    fi
+}
+
+function clearRam()
+{
+    sync; echo 3 | sudo tee /proc/sys/vm/drop_caches > /dev/null && sudo swapoff -a && sudo swapon -a
+    echo "===========================================================================================" | lolcat
+    echo "Cache Cleaned" | lolcat
+    echo "===========================================================================================" | lolcat
+    sudo free -h | lolcat
+    echo "===========================================================================================" | lolcat
+}
+
+function dstat()
+{
+    printf "\n[+] Docker Images"
+    printf "\n==================\n"
+    docker images -a
+    echo
+
+    printf "\n[+] Docker Containers"
+    printf "\n======================\n"
+    docker ps -a
+    echo
+}
+
+function drmi() 
+{
+    docker images --format json | jq -r --arg name "$1" 'select(.Repository | contains($name)) | .ID' | xargs -r docker rmi
+}
+
+function drm()
+{
+    container=$(docker ps -a --filter "name=$1" -q)
+    [ -z "$container" ] && return
+    docker stop $container
+    docker rm $container
+}
+
